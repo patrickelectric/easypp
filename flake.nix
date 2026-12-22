@@ -31,7 +31,7 @@
             __structuredAttrs = true;
 
             nativeBuildInputs = [ pkgs.pkg-config ];
-            buildInputs = [ pkgs.zstd ];
+            buildInputs = [ pkgs.aws-lc pkgs.zstd ];
 
             src = lib.fileset.toSource {
               root = ./.;
