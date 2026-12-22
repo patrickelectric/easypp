@@ -527,6 +527,67 @@ fn an_explicit_prefix_supports_managed_uninstall() {
 }
 
 #[test]
+fn git_urls_install_upgrade_and_uninstall_without_a_checkout() {
+    let project = Project::temporary("install-git");
+    // The caller's project and .env belong to another build.
+    project
+        .write("src/bin/caller.c", "int main(void) { return 0; }\n")
+        .write(".env", "CC=/nonexistent/cc\n")
+        .write("../repo/src/bin/old.c", "int main(void) { return 0; }\n")
+        .write("../repo/src/libs/answer/answer.hpp", "int answer();\n")
+        .write("../plain/README.md", "Not a project\n");
+    let parent = project.dir.parent().unwrap();
+    let repo = |name: &str| {
+        let dir = parent.join(name);
+        git_in(&dir, &["init", "-q"]);
+        git_in(&dir, &["add", "."]);
+        git_in(&dir, &["commit", "-qm", "first"]);
+        format!("file://{}", dir.display())
+    };
+    let url = repo("repo");
+    let git = |args: &[&str]| git_in(&parent.join("repo"), args);
+    let pin = git(&["rev-parse", "HEAD"]);
+    git(&["mv", "src/bin/old.c", "src/bin/new.c"]);
+    git(&["commit", "-qm", "rename"]);
+    // A clone below the caller's project must not fall back to it.
+    let tmp = project.dir.join("tmp");
+    fs::create_dir(&tmp).unwrap();
+    let prefix = project.dir.join("prefix");
+    let run = |args: &[&str]| {
+        let out = Command::new(easypp())
+            .current_dir(&project.dir)
+            .env_remove("DESTDIR")
+            .env("TMPDIR", &tmp)
+            .args(args)
+            .arg("--prefix")
+            .arg(&prefix)
+            .output()
+            .unwrap();
+        assert_eq!(fs::read_dir(&tmp).unwrap().count(), 0, "{}", text(&out));
+        out
+    };
+
+    let installed = run(&["install", &url, "--rev", &pin, "--release"]);
+    assert!(installed.status.success(), "{}", text(&installed));
+    assert!(prefix.join("bin/old").is_file());
+    assert!(prefix.join("lib/cmake/repo/repoConfig.cmake").is_file());
+    let upgraded = run(&["install", &url, "--release", "--override"]);
+    assert!(upgraded.status.success(), "{}", text(&upgraded));
+    assert!(prefix.join("bin/new").is_file());
+    assert!(!prefix.join("bin/old").exists());
+
+    let rejected = run(&["install", &repo("plain"), "--release"]);
+    assert!(!rejected.status.success());
+    assert!(text(&rejected).contains("no project found"));
+    assert!(!prefix.join("bin/caller").exists());
+
+    let removed = run(&["uninstall", &url]);
+    assert!(removed.status.success(), "{}", text(&removed));
+    assert!(!prefix.join("bin/new").exists());
+    assert!(!prefix.join("include/answer/answer.hpp").exists());
+}
+
+#[test]
 fn rejects_staging_destinations_that_escape_the_root() {
     let project = Project::temporary("stage-paths");
     project.write("src/bin/demo.cpp", "int main() { return 0; }\n");
