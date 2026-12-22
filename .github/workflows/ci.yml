@@ -165,6 +165,12 @@ jobs:
           cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
           printf 'CC=gcc\nCXX=g++\n' >> "$GITHUB_ENV"
 
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Lints
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
       - name: Check folder installation and rollback
         run: cargo +stable test --locked -p easypp-packaging --lib install::folder::tests
 
