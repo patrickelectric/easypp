@@ -27,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: Swatinem/rust-cache@v2
+
       - name: Build, diagnose, and test a first assignment
         run: cargo test --locked --test cli beginner_assignment_walkthrough
 
@@ -78,6 +80,8 @@ jobs:
           echo /opt/cuda/bin >> "$GITHUB_PATH"
 
       - *checkout
+
+      - uses: Swatinem/rust-cache@v2
       - *revision
       - *catalog
 
@@ -108,6 +112,8 @@ jobs:
 
       - *checkout
 
+      - uses: Swatinem/rust-cache@v2
+
       - name: Verify the runner and exercise the ReFrame backend
         run: |
           reframe --version
@@ -136,6 +142,8 @@ jobs:
           echo "$RUNNER_TEMP/mrdocs/bin" >> "$GITHUB_PATH"
 
       - *checkout
+
+      - uses: Swatinem/rust-cache@v2
       - *revision
       - *catalog
 
@@ -156,6 +164,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - *checkout
+
+      - uses: Swatinem/rust-cache@v2
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
