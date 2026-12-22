@@ -552,6 +552,9 @@ pub enum Actions {
         /// Use the same explicit installation prefix as easypp install.
         #[arg(long, value_name = "DIR")]
         prefix: Option<PathBuf>,
+        /// Remove files installed from this Git URL instead of this checkout.
+        #[arg(value_name = "URL")]
+        git: Option<String>,
     },
     /// Generate CMake build files for the discovered project.
     ExportCmake {

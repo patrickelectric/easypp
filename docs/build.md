@@ -1342,6 +1342,7 @@ it into a temporary folder named after the repository and removes the
 folder after the install. Select a branch, tag or commit with `--rev`.
 A Git install ignores `.env` files, pass `--env FILE` to set its
 environment. On macOS and Windows a Git URL requires `--prefix`.
+Pass the same URL to `easypp uninstall` to remove the installed files.
 
 Linux and macOS programs find project libraries in `../lib` relative to the
 executable. On Linux, external SDK libraries must still be available on the

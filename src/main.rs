@@ -185,14 +185,14 @@ fn run_action(
     build: BuildArgs,
     results: &mut Option<testrun::ResultFile>,
 ) -> Result<ExitCode, String> {
-    if let Actions::Uninstall { prefix } = &action {
+    if let Actions::Uninstall { prefix, git } = &action {
         let destination = install::Destination::resolve(prefix.as_deref())?;
         let current = std::env::current_dir().map_err(|e| e.to_string())?;
         let root = layout::find_root(&current).unwrap_or(current);
         let lock = layout::lock(&root)?;
         install::uninstall(
             &root,
-            None,
+            git.as_deref(),
             &destination,
             &lock,
             interrupt_handler("installation")?,
