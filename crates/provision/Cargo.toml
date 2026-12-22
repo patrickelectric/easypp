@@ -12,3 +12,9 @@ serde_json.workspace = true
 sha2 = "0.10"
 tempfile = "3"
 toml_edit = "0.25"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gix = { workspace = true, features = ["blocking-http-transport-reqwest-native-tls", "worktree-mutation"] }
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+gix = { workspace = true, features = ["blocking-http-transport-reqwest-rust-tls", "worktree-mutation"] }

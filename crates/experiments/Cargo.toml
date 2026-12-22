@@ -10,6 +10,7 @@ easypp-build.workspace = true
 easypp-core.workspace = true
 easypp-hpc.workspace = true
 easypp-provision.workspace = true
+gix.workspace = true
 rustix = { workspace = true, features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true

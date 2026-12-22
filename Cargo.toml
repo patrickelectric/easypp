@@ -27,6 +27,7 @@ easypp-packaging = { version = "0.1.0", path = "crates/packaging" }
 easypp-platforms = { version = "0.1.0", path = "crates/platforms" }
 easypp-provision = { version = "0.1.0", path = "crates/provision" }
 easypp-runner = { version = "0.1.0", path = "crates/runner" }
+gix = { version = "0.91", default-features = false, features = ["sha1"] }
 rustix = { version = "1", features = ["fs"] }
 serde_json = "1"
 
@@ -60,3 +61,9 @@ easypp-hpc.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 rustix = { workspace = true, features = ["process"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gix = { workspace = true, features = ["blocking-http-transport-reqwest-native-tls", "worktree-mutation"] }
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+gix = { workspace = true, features = ["blocking-http-transport-reqwest-rust-tls", "worktree-mutation"] }
