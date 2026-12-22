@@ -103,8 +103,9 @@ pub fn find_in_path(program: &str) -> Option<PathBuf> {
 
 pub fn executable_in_path(program: &str) -> Option<PathBuf> {
     let paths = std::env::var_os("PATH")?;
-    std::env::split_paths(&paths)
-        .find_map(|dir| executable_file(&dir.join(program)))
+    which::which_in_global(program, Some(paths))
+        .ok()?
+        .next()
         .and_then(|path| std::path::absolute(path).ok())
 }
 
