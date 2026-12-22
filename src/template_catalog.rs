@@ -539,4 +539,20 @@ mod tests {
         fs::remove_file(destination.join("README.md")).unwrap();
         assert!(project_templates::next_step(&destination).contains("easypp info"));
     }
+
+    #[test]
+    fn git_installs_name_the_checkout_like_git_clone() {
+        for url in [
+            "https://github.com/owner/repo",
+            "https://github.com/owner/repo.git/",
+            "ssh://git@example.org/owner/repo.git",
+            "git@github.com:owner/repo.git",
+            "example.org:repo",
+            "file:///srv/git/repo",
+            "../repo",
+            r"C:\src\repo",
+        ] {
+            assert_eq!(repository_name(url), "repo", "{url}");
+        }
+    }
 }
