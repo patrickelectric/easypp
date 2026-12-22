@@ -225,6 +225,24 @@ pub(super) fn text(out: &Output) -> String {
     )
 }
 
+pub(super) fn git_in(repo: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(repo)
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+
 pub(super) fn have(tool: &str) -> bool {
     Command::new(tool)
         .arg("--version")

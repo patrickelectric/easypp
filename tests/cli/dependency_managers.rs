@@ -368,24 +368,6 @@ fn empty_manifests_do_not_require_package_metadata_outputs() {
     }
 }
 
-fn git_in(repo: &std::path::Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .current_dir(repo)
-        .args([
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{}", text(&out));
-    String::from_utf8(out.stdout).unwrap().trim().to_owned()
-}
-
 #[test]
 fn equivalent_source_selections_keep_the_cached_commit_when_a_tag_moves() {
     let p = Project::temporary("source-selection");
