@@ -115,7 +115,7 @@ fn run() -> Result<ExitCode, String> {
     if let Actions::Completions { shell } = action {
         // Completion scripts depend only on the CLI. Keep explicit --env handling.
         if !reapplied && env.is_some() {
-            invocation_env::apply(env.as_deref())?;
+            invocation_env::apply(env.as_deref(), true)?;
         }
         Cli::completions(shell, &mut std::io::stdout().lock())
             .map_err(|error| format!("cannot write completions: {error}"))?;
@@ -158,7 +158,7 @@ fn run() -> Result<ExitCode, String> {
         if matches!(action, Actions::Watch) {
             return watch::supervise(env.as_deref());
         }
-        invocation_env::apply(env.as_deref())?;
+        invocation_env::apply(env.as_deref(), true)?;
     }
     let mut results = match &action {
         Actions::Test(args) => args

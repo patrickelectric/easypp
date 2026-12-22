@@ -54,9 +54,9 @@ pub(crate) fn watch_command(root: &Path, explicit: Option<&Path>) -> Result<Comm
     command(assignments(Some(root), explicit)?)
 }
 
-pub(crate) fn apply(explicit: Option<&Path>) -> Result<(), String> {
+pub(crate) fn apply(explicit: Option<&Path>, project: bool) -> Result<(), String> {
     let current = env::current_dir().map_err(|error| error.to_string())?;
-    let root = layout::find_root(&current).ok();
+    let root = layout::find_root(&current).ok().filter(|_| project);
     let values = assignments(root.as_deref(), explicit)?;
     if values.is_empty() {
         return Ok(());
