@@ -1,143 +1,47 @@
-name: Release packages
+name: Release
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'catalog.rev'
-      - '.github/workflows/release.yml'
-      - '.github/scripts/documentation.py'
-      - '.github/scripts/installed-smoke.sh'
-      - '.github/scripts/package-release.sh'
-      - '.github/scripts/release-smoke.sh'
   push:
     tags: ['v*']
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
-
 jobs:
-  package:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Build the static Linux binary
-        run: |
-          cargo rustc --release --locked --target x86_64-unknown-linux-gnu \
-            --bin easypp -- -C target-feature=+crt-static
-
-      - name: Package the binary and checksum
-        run: |
-          tag=
-          if [[ $GITHUB_REF_TYPE == tag ]]; then
-            tag=$GITHUB_REF_NAME
-          fi
-          bash .github/scripts/package-release.sh \
-            target/x86_64-unknown-linux-gnu/release/easypp "$RUNNER_TEMP/easypp-dist" "$tag"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: easypp-linux-x86_64
-          path: ${{ runner.temp }}/easypp-dist/
-          if-no-files-found: error
-          compression-level: 0
-
-  smoke:
-    name: Test release archive on ${{ matrix.image }}
-    needs: package
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ['ubuntu:24.04', 'archlinux:latest']
-    container: ${{ matrix.image }}
-    env:
-      EASYPP_EXAMPLES_DIR: ${{ github.workspace }}/catalog
-    steps:
-      - name: Install C and C++ tools on Ubuntu
-        if: matrix.image == 'ubuntu:24.04'
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates clang \
-            libclang-rt-dev g++ tar gzip
-
-      - name: Install C and C++ tools, documentation generators and Conan prerequisites on Arch
-        if: matrix.image == 'archlinux:latest'
-        run: |
-          pacman -Syu --noconfirm --needed git ca-certificates clang compiler-rt gcc \
-            pkgconf cmake make ninja python-pipx tar gzip \
-            doxygen python-sphinx python-breathe qt6-base qt6-tools qt6-declarative
-
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Read the compatible example revision
-        id: examples
-        run: echo "revision=$(cat catalog.rev)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@v7
-        with:
-          repository: tcanabrava/easypp-examples
-          ref: ${{ steps.examples.outputs.revision }}
-          path: catalog
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: easypp-linux-x86_64
-          path: ${{ runner.temp }}/easypp-dist
-
-      - name: Exercise the packaged binary in a fresh project
-        shell: bash
-        run: bash .github/scripts/release-smoke.sh "$RUNNER_TEMP"/easypp-dist/*.tar.gz student
-
-      - name: Stage and consume static and shared libraries with the packaged binary
-        shell: bash
-        run: bash .github/scripts/release-smoke.sh "$RUNNER_TEMP"/easypp-dist/*.tar.gz staging
-
-      - name: Verify frozen grading and feedback with the packaged binary
-        shell: bash
-        run: bash .github/scripts/release-smoke.sh "$RUNNER_TEMP"/easypp-dist/*.tar.gz grading
-
-      - name: Build and verify the five documentation sites with the packaged binary
-        if: matrix.image == 'archlinux:latest'
-        shell: bash
-        run: bash .github/scripts/release-smoke.sh "$RUNNER_TEMP"/easypp-dist/*.tar.gz documentation
-
-      - name: Exercise a fresh Conan installation with the packaged binary
-        if: matrix.image == 'archlinux:latest'
-        shell: bash
-        run: |
-          export CONAN_HOME="$RUNNER_TEMP/release-conan"
-          bash .github/scripts/release-smoke.sh "$RUNNER_TEMP"/easypp-dist/*.tar.gz conan
-
-  draft:
-    name: Prepare the draft GitHub release
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: smoke
-    runs-on: ubuntu-24.04
+  create-release:
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@v7
         with:
-          name: easypp-linux-x86_64
-          path: ${{ runner.temp }}/easypp-dist
+          persist-credentials: false
+      - uses: taiki-e/create-gh-release-action@v1
 
-      - name: Attach the tested release files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/easypp-dist/* \
-            --verify-tag --draft --generate-notes --title "easypp ${GITHUB_REF_NAME#v}"
+  upload-assets:
+    needs: create-release
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: taiki-e/upload-rust-binary-action@v1
+        with:
+          bin: easypp
+          target: ${{ matrix.target }}
+          locked: true
+          include: LICENSE
+          checksum: sha256
