@@ -158,7 +158,9 @@ fn run() -> Result<ExitCode, String> {
         if matches!(action, Actions::Watch) {
             return watch::supervise(env.as_deref());
         }
-        invocation_env::apply(env.as_deref(), true)?;
+        // A Git install builds another project, not the one around the caller.
+        let git = matches!(action, Actions::Install { git: Some(_), .. });
+        invocation_env::apply(env.as_deref(), !git)?;
     }
     let mut results = match &action {
         Actions::Test(args) => args
@@ -295,6 +297,18 @@ fn run_action(
         };
         return Ok(command_status(ok));
     }
+    // A Git install builds a temporary clone as if it were the current project.
+    let checkout = match &action {
+        Actions::Install {
+            git: Some(url),
+            rev,
+            ..
+        } => Some(template_catalog::clone(url, rev.as_deref())?),
+        _ => None,
+    };
+    let invoked_from = checkout
+        .as_ref()
+        .map_or(invoked_from, |(_, root)| root.clone());
     let root = layout::find_root(&invoked_from)?;
     let selected_build = matches!(
         action,
@@ -669,13 +683,13 @@ fn run_action(
         Actions::Run { program: args, .. } | Actions::Debug(args) => {
             run_bin(&project, &mut opts, &args, &invoked_from, debug)
         }
-        Actions::Install { overwrite, .. } => {
+        Actions::Install { overwrite, git, .. } => {
             let programs: Vec<_> = project.bins.iter().collect();
             let built = build_project(&project, &opts, &programs, builder::Libraries::All)?;
             install::run(
                 &built,
                 destination.as_ref().unwrap(),
-                None,
+                git.as_deref(),
                 overwrite,
                 interrupt_handler("installation")?,
             )?;

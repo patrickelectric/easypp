@@ -123,6 +123,29 @@ fn fetch(url: &str, revision: &str, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Clone a Git repository into a temporary folder to build it once.
+pub fn clone(url: &str, revision: Option<&str>) -> Result<(tempfile::TempDir, PathBuf), String> {
+    let dir = tempfile::tempdir().map_err(|e| format!("cannot prepare Git checkout: {e}"))?;
+    let root = dir.path().join(repository_name(url));
+    fs::create_dir(&root).map_err(|e| format!("cannot prepare Git checkout: {e}"))?;
+    fetch(url, revision.unwrap_or("HEAD"), &root)?;
+    // Do not look for a project above the clone, the temporary folder is shared.
+    if !layout::PROJECT_DIRS
+        .iter()
+        .any(|dir| root.join(dir).is_dir())
+    {
+        return Err(format!("no project found at the root of {url}"));
+    }
+    Ok((dir, root))
+}
+
+// Name the checkout like git clone does, it is also the CMake package name.
+fn repository_name(url: &str) -> &str {
+    let path = url.trim_end_matches(['/', '\\']);
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    path.rsplit(['/', '\\', ':']).next().unwrap()
+}
+
 fn valid_segment(segment: &str) -> bool {
     segment
         .as_bytes()

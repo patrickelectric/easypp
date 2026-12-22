@@ -540,6 +540,12 @@ pub enum Actions {
         /// Replace existing files in directories you own. Also prune obsolete files in managed installations.
         #[arg(long = "override")]
         overwrite: bool,
+        /// Clone and install this Git repository instead of the current project.
+        #[arg(value_name = "URL")]
+        git: Option<String>,
+        /// Branch, tag or commit to check out instead of the default branch.
+        #[arg(long, value_name = "REV", requires = "git")]
+        rev: Option<String>,
     },
     /// Remove files installed from this checkout.
     Uninstall {

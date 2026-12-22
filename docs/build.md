@@ -1336,6 +1336,13 @@ to keep programs in `bin/` together with their libraries, headers in
 `include/` and assets in `share/`. Tests and intermediate files stay in
 the build tree. You can run `easypp clean` after installing outside `build/`.
 
+To install a project without keeping a checkout, pass its Git URL, as in
+`easypp install https://github.com/owner/repo --release`. Easypp clones
+it into a temporary folder named after the repository and removes the
+folder after the install. Select a branch, tag or commit with `--rev`.
+A Git install ignores `.env` files, pass `--env FILE` to set its
+environment. On macOS and Windows a Git URL requires `--prefix`.
+
 Linux and macOS programs find project libraries in `../lib` relative to the
 executable. On Linux, external SDK libraries must still be available on the
 destination machine.
