@@ -6,11 +6,10 @@ homepage = 'https://github.com/tcanabrava/easypp'
 description = 'Build C and C++ projects from their folder layout'
 
 toolchain = SYSTEM
-sources = ['%(name)s-%(version)s-linux-x86_64.tar.gz']
-prepend_to_path = ['bin']
+sources = ['easypp-x86_64-unknown-linux-musl.tar.gz']
 
 sanity_check_paths = {
-    'files': ['bin/easypp', 'share/licenses/easypp/LICENSE'],
+    'files': ['easypp', 'LICENSE'],
     'dirs': [],
 }
 sanity_check_commands = ['easypp --version']
