@@ -190,3 +190,14 @@ jobs:
 
       - name: Build and exercise the native CLI
         run: cargo test --locked --test native_host
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Check and build the Nix flake
+        run: |
+          nix flake check
+          nix build
