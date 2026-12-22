@@ -247,13 +247,9 @@ pub fn submit(request: Submission) -> Result<String, String> {
             easypp_sha256,
             run_args: recorded_args(&args),
             project_environment: environment.clone(),
-            git_commit: std::process::Command::new("git")
-                .current_dir(&root)
-                .args(["rev-parse", "--verify", "HEAD"])
-                .output()
+            git_commit: gix::discover(&root)
                 .ok()
-                .filter(|o| o.status.success())
-                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()),
+                .and_then(|repo| repo.head_id().ok().map(|id| id.to_string())),
             cwd,
             array,
             sha256,
