@@ -9,7 +9,7 @@ use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 fn is_entry(text: &str) -> bool {
@@ -444,13 +444,10 @@ fn toolchain(opts: &Options) -> Result<(PathBuf, String, Vec<String>), String> {
         ));
     }
 
-    let uname = Command::new("uname")
-        .arg("-r")
-        .output()
-        .map_err(|e| format!("cannot run uname: {e}"))?;
-    let release = String::from_utf8_lossy(&uname.stdout);
+    let release = fs::read_to_string("/proc/sys/kernel/osrelease")
+        .map_err(|_| "cannot determine the running Linux kernel release".to_string())?;
     let release = release.trim();
-    if !uname.status.success() || release.is_empty() {
+    if release.is_empty() {
         return Err("cannot determine the running Linux kernel release".into());
     }
     let kernel = Path::new("/lib/modules").join(release).join("build");
