@@ -219,6 +219,7 @@ impl Cli {
                 }
                 cli.command = Actions::KernelTest {
                     program: args.program.take(),
+                    #[cfg(target_os = "linux")]
                     timeout: args.timeout.unwrap_or(120),
                 };
             } else if args.program.is_some() {
@@ -465,6 +466,7 @@ pub enum Actions {
     #[command(skip)]
     KernelTest {
         program: Option<String>,
+        #[cfg(target_os = "linux")]
         timeout: u64,
     },
     /// Build and debug a program or test with LLDB or GDB.
