@@ -79,16 +79,21 @@ fn catalog(path: Option<&Path>) -> Result<(String, String), String> {
 
 fn checkout(settings: Option<&Path>) -> Result<tempfile::TempDir, String> {
     let (mirror, revision) = catalog(settings)?;
-    // Git runs inside the temporary checkout. Resolve local mirrors from the caller.
-    let local;
-    let mirror = if Path::new(&mirror).is_relative() && Path::new(&mirror).exists() {
-        local =
-            std::path::absolute(&mirror).map_err(|e| format!("cannot resolve {mirror}: {e}"))?;
-        local.to_str().ok_or("catalog mirror path is not UTF-8")?
-    } else {
-        &mirror
-    };
     let dir = tempfile::tempdir().map_err(|e| format!("cannot prepare catalog checkout: {e}"))?;
+    fetch(&mirror, &revision, dir.path())?;
+    Ok(dir)
+}
+
+/// Check out one revision of a Git repository into an empty folder.
+fn fetch(url: &str, revision: &str, dir: &Path) -> Result<(), String> {
+    // Git runs inside the checkout. Resolve local repositories from the caller.
+    let local;
+    let url = if Path::new(url).is_relative() && Path::new(url).exists() {
+        local = std::path::absolute(url).map_err(|e| format!("cannot resolve {url}: {e}"))?;
+        local.to_str().ok_or("Git repository path is not UTF-8")?
+    } else {
+        url
+    };
     for args in [
         &["init", "--quiet"][..],
         &[
@@ -97,25 +102,25 @@ fn checkout(settings: Option<&Path>) -> Result<tempfile::TempDir, String> {
             "--depth=1",
             "--no-tags",
             "--",
-            mirror,
-            &revision,
+            url,
+            revision,
         ],
         &["checkout", "--quiet", "--detach", "FETCH_HEAD"],
     ] {
         let output = Command::new("git")
-            .current_dir(dir.path())
+            .current_dir(dir)
             .args(args)
             .output()
-            .map_err(|e| format!("cannot run Git to fetch the example catalog: {e}"))?;
+            .map_err(|e| format!("cannot run Git to fetch {url}: {e}"))?;
         if !output.status.success() {
             return Err(format!(
-                "cannot fetch example catalog revision {revision} ({})\n{}",
+                "cannot fetch {url} revision {revision} ({})\n{}",
                 output.status,
                 String::from_utf8_lossy(&output.stderr).trim()
             ));
         }
     }
-    Ok(dir)
+    Ok(())
 }
 
 fn valid_segment(segment: &str) -> bool {
