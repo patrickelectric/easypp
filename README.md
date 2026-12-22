@@ -77,6 +77,14 @@ combines MPI, OpenMP, and CUDA.
 
 [All guides and contributor resources](docs/README.md)
 
+To run via Nix:
+
+```bash
+nix run github:tcanabrava/easypp
+# --- or ---
+nix run github:tcanabrava/easypp -- [OPTIONS]
+```
+
 ## License
 
 Easypp and its original examples are available under the [MIT License](LICENSE).
