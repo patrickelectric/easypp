@@ -18,16 +18,44 @@ permissions:
 
 jobs:
   package:
-    runs-on: ubuntu-24.04
+    name: Package ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            artifact: easypp-linux-x86_64
+          - os: ubuntu-24.04
+            target: aarch64-unknown-linux-musl
+            artifact: easypp-linux-aarch64
+          - os: macos-15
+            target: aarch64-apple-darwin
+            artifact: easypp-macos-aarch64
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            artifact: easypp-windows-x86_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - name: Build the release binary
+        if: runner.os != 'Linux'
+        run: cargo +stable build --release --locked --target ${{ matrix.target }} --bin easypp
+
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: cross
+
       - name: Build the static Linux binary
-        run: |
-          cargo +stable rustc --release --locked --target x86_64-unknown-linux-gnu \
-            --bin easypp -- -C target-feature=+crt-static
+        if: runner.os == 'Linux'
+        run: cross +stable build --release --locked --target ${{ matrix.target }} --bin easypp
 
       - name: Package the binary and checksum
         run: |
@@ -35,12 +63,16 @@ jobs:
           if [[ $GITHUB_REF_TYPE == tag ]]; then
             tag=$GITHUB_REF_NAME
           fi
+          binary=target/${{ matrix.target }}/release/easypp
+          if [[ $RUNNER_OS == Windows ]]; then
+            binary=$binary.exe
+          fi
           bash .github/scripts/package-release.sh \
-            target/x86_64-unknown-linux-gnu/release/easypp "$RUNNER_TEMP/easypp-dist" "$tag"
+            "$binary" "$RUNNER_TEMP/easypp-dist" "$tag"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: easypp-linux-x86_64
+          name: ${{ matrix.artifact }}
           path: ${{ runner.temp }}/easypp-dist/
           if-no-files-found: error
           compression-level: 0
@@ -125,8 +157,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: easypp-linux-x86_64
           path: ${{ runner.temp }}/easypp-dist
+          merge-multiple: true
 
       - name: Attach the tested release files
         env:
