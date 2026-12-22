@@ -528,8 +528,8 @@ module during discovery, easypp tries loading it from the shared prefix.
 For x86-64 Linux, the [EasyBuild recipe](../packaging/easybuild/easypp-0.1.0.eb)
 installs a prebuilt easypp and generates a module. This also works on clusters
 whose Rust modules are too old to build easypp. Use the
-[release archive](releasing.md#installing-a-release) for the matching version,
-or [package a build locally](releasing.md#preparing-a-release).
+[release archive](releasing.md#installing-a-release)
+`easypp-x86_64-unknown-linux-musl.tar.gz` for the matching version.
 
 Copy the archive and the recipe to a shared cluster directory. In a compute
 allocation, use the site's EasyBuild module to install into a user-owned prefix.
