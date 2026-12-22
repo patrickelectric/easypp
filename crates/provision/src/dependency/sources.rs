@@ -10,8 +10,9 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Error};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::atomic::AtomicBool;
 
 const RECORD: &str = ".easypp-source.json";
 const JOURNAL: &str = ".pending.json";
@@ -60,47 +61,35 @@ fn checkout(root: &Path, dest: &Path, source: &SourceDependency) -> io::Result<S
         Some(tag) => format!("refs/tags/{tag}"),
         None => source.rev.clone().unwrap(),
     };
-    let git = |args: &[&str]| {
-        let mut cmd = Command::new("git");
-        for key in [
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_COMMON_DIR",
-            "GIT_INDEX_FILE",
-            "GIT_OBJECT_DIRECTORY",
-        ] {
-            cmd.env_remove(key);
-        }
-        let output = cmd
-            .current_dir(dest)
-            .env("GIT_ALLOW_PROTOCOL", "https:file")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .args(["-c", "core.hooksPath=.git/no-hooks"])
-            .args(args)
-            .output()
-            .map_err(|e| Error::other(format!("cannot run Git: {e}")))?;
-        if !output.status.success() {
-            return Err(Error::other(format!(
-                "git {} failed: {}",
-                args[0],
-                String::from_utf8_lossy(&output.stderr).trim()
-            )));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-    };
-    git(&["init", "-q"])?;
-    git(&[
-        "fetch",
-        "-q",
-        "--depth=1",
-        "--no-tags",
-        "--",
-        url,
-        &reference,
-    ])?;
-    let commit = git(&["rev-parse", "--verify", "FETCH_HEAD^{commit}"])?;
+    let depth = NonZeroU32::new(1).unwrap();
+    let (mut checkout, _) = gix::prepare_clone(url, dest)
+        .map_err(|e| Error::other(format!("git clone failed: {e}")))?
+        .with_in_memory_config_overrides([
+            "protocol.allow=never",
+            "protocol.https.allow=always",
+            "protocol.file.allow=always",
+        ])
+        .with_shallow(gix::remote::fetch::Shallow::DepthAtRemote(depth))
+        .with_revision(Some(reference))
+        .map_err(|e| Error::other(format!("git fetch failed: {e}")))?
+        .fetch_then_checkout(gix::progress::Discard, &AtomicBool::new(false))
+        .map_err(|e| Error::other(format!("git fetch failed: {e}")))?;
+    let commit = checkout
+        .repo()
+        .head_commit()
+        .map_err(|e| Error::other(format!("git rev-parse failed: {e}")))?
+        .id
+        .to_string();
     verify_commit(source, Some(&commit))?;
-    git(&["checkout", "-q", "--detach", &commit])?;
+    let (_, outcome) = checkout
+        .main_worktree(gix::progress::Discard, &AtomicBool::new(false))
+        .map_err(|e| Error::other(format!("git checkout failed: {e}")))?;
+    if let Some(err) = outcome.errors.first() {
+        return Err(Error::other(format!(
+            "git checkout failed: {}: {}",
+            err.path, err.error
+        )));
+    }
     Ok(commit)
 }
 
