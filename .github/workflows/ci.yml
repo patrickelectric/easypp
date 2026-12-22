@@ -166,7 +166,7 @@ jobs:
           printf 'CC=gcc\nCXX=g++\n' >> "$GITHUB_ENV"
 
       - name: Check folder installation and rollback
-        run: cargo +stable test --locked -p easypp-packaging --lib install::folder::tests
+        run: cargo test --locked -p easypp-packaging --lib install::folder::tests
 
       - name: Build and exercise the native CLI
-        run: cargo +stable test --locked --test native_host
+        run: cargo test --locked --test native_host
