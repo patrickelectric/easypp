@@ -101,6 +101,7 @@ fn absolute_path(path: &Path, name: &str) -> Result<PathBuf, String> {
 pub fn run(
     built: &builder::BuildResult<'_>,
     destination: &Destination,
+    origin: Option<&str>,
     overwrite: bool,
     cancelled: impl Fn() -> bool,
 ) -> Result<(), String> {
@@ -159,7 +160,7 @@ pub fn run(
         return Err("there are no programs, libraries, headers, or data files to install".into());
     }
 
-    let prefix = destination.publish(built, &files, &metadata, overwrite, &cancelled)?;
+    let prefix = destination.publish(built, origin, &files, &metadata, overwrite, &cancelled)?;
     ui::status(
         "Installed",
         &format!(
@@ -176,6 +177,7 @@ impl Destination {
     fn publish(
         &self,
         built: &builder::BuildResult<'_>,
+        origin: Option<&str>,
         files: &BTreeMap<PathBuf, PathBuf>,
         metadata: &BTreeMap<PathBuf, String>,
         overwrite: bool,
@@ -183,7 +185,7 @@ impl Destination {
     ) -> Result<PathBuf, String> {
         let project = built.plan.project();
         let opts = built.plan.options();
-        let root = canonical_project(&project.root)?;
+        let root = canonical_project(&project.root, origin)?;
         let owner = rustix::process::getuid().as_raw();
 
         let install = |prefix: &Path, installation, launcher: bool| {
@@ -234,6 +236,7 @@ impl Destination {
 #[cfg(target_os = "linux")]
 pub fn uninstall(
     root: &Path,
+    origin: Option<&str>,
     destination: &Destination,
     lock: &File,
     cancelled: impl Fn() -> bool,
@@ -241,7 +244,7 @@ pub fn uninstall(
     if matches!(destination, Destination::Staged { .. }) {
         return Err("easypp uninstall requires an installed prefix. DESTDIR selects a packaging staging tree.".into());
     }
-    let root = canonical_project(root)?;
+    let root = canonical_project(root, origin)?;
     let owner = rustix::process::getuid().as_raw();
     let mut found = false;
     for prefix in destination.managed_prefixes() {
@@ -268,7 +271,11 @@ pub fn uninstall(
     Ok(())
 }
 
-fn canonical_project(root: &Path) -> Result<PathBuf, String> {
+// A Git install removes its checkout, so the URL owns the installed files.
+fn canonical_project(root: &Path, origin: Option<&str>) -> Result<PathBuf, String> {
+    if let Some(url) = origin {
+        return Ok(url.into());
+    }
     root.canonicalize()
         .map_err(|e| format!("cannot resolve project directory {}: {e}", root.display()))
 }

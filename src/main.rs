@@ -190,6 +190,7 @@ fn run_action(
         let lock = layout::lock(&root)?;
         install::uninstall(
             &root,
+            None,
             &destination,
             &lock,
             interrupt_handler("installation")?,
@@ -674,6 +675,7 @@ fn run_action(
             install::run(
                 &built,
                 destination.as_ref().unwrap(),
+                None,
                 overwrite,
                 interrupt_handler("installation")?,
             )?;

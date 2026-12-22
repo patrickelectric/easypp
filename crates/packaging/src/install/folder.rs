@@ -47,16 +47,25 @@ impl Destination {
         self.prefix.clone().unwrap_or_else(|| root.join("install"))
     }
 
+    // The default folder is inside the checkout that a Git install removes.
+    fn owner(&self, root: &Path, origin: Option<&str>) -> Result<PathBuf, String> {
+        if origin.is_some() && self.prefix.is_none() {
+            return Err("a Git URL requires --prefix on macOS and Windows".into());
+        }
+        canonical_project(root, origin)
+    }
+
     #[cfg(not(target_os = "linux"))]
     pub(super) fn publish(
         &self,
         built: &easypp_build::builder::BuildResult<'_>,
+        origin: Option<&str>,
         files: &BTreeMap<PathBuf, PathBuf>,
         metadata: &BTreeMap<PathBuf, String>,
         overwrite: bool,
         cancelled: &impl Fn() -> bool,
     ) -> Result<PathBuf, String> {
-        let root = canonical_project(&built.plan.project().root)?;
+        let root = self.owner(&built.plan.project().root, origin)?;
         let prefix = self.path(&root);
         self.update(&root, files, metadata, overwrite, cancelled)
             .map_err(|e| format!("cannot install in {}: {e}", prefix.display()))?;
@@ -191,6 +200,7 @@ impl Destination {
 
 pub fn uninstall(
     root: &Path,
+    origin: Option<&str>,
     destination: &Destination,
     _lock: &File,
     cancelled: impl Fn() -> bool,
@@ -198,7 +208,7 @@ pub fn uninstall(
     if destination.staged {
         return Err("unset DESTDIR to uninstall from an installed prefix".into());
     }
-    let root = canonical_project(root)?;
+    let root = destination.owner(root, origin)?;
     let prefix = destination.path(&root);
     let count = destination
         .update(&root, &BTreeMap::new(), &BTreeMap::new(), true, &cancelled)
@@ -566,7 +576,7 @@ mod tests {
         install(&files, true).unwrap();
         assert_eq!(fs::read(prefix.join("bin/app")).unwrap(), b"b");
         assert!(!prefix.join("lib/obsolete").exists());
-        uninstall(&root, &dest, &File::open(&source).unwrap(), || false).unwrap();
+        uninstall(&root, None, &dest, &File::open(&source).unwrap(), || false).unwrap();
         assert!(!prefix.join("bin/app").exists());
         assert!(!prefix.join("lib/pkgconfig/foo.pc").exists());
         assert_eq!(fs::read(prefix.join("bin/unrelated")).unwrap(), b"keep");
