@@ -6,8 +6,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::atomic::AtomicBool;
 use tera::Tera;
 
 const DEFAULT_MIRROR: &str = "https://github.com/tcanabrava/easypp-examples.git";
@@ -79,7 +80,6 @@ fn catalog(path: Option<&Path>) -> Result<(String, String), String> {
 
 fn checkout(settings: Option<&Path>) -> Result<tempfile::TempDir, String> {
     let (mirror, revision) = catalog(settings)?;
-    // Git runs inside the temporary checkout. Resolve local mirrors from the caller.
     let local;
     let mirror = if Path::new(&mirror).is_relative() && Path::new(&mirror).exists() {
         local =
@@ -89,31 +89,22 @@ fn checkout(settings: Option<&Path>) -> Result<tempfile::TempDir, String> {
         &mirror
     };
     let dir = tempfile::tempdir().map_err(|e| format!("cannot prepare catalog checkout: {e}"))?;
-    for args in [
-        &["init", "--quiet"][..],
-        &[
-            "fetch",
-            "--quiet",
-            "--depth=1",
-            "--no-tags",
-            "--",
-            mirror,
-            &revision,
-        ],
-        &["checkout", "--quiet", "--detach", "FETCH_HEAD"],
-    ] {
-        let output = Command::new("git")
-            .current_dir(dir.path())
-            .args(args)
-            .output()
-            .map_err(|e| format!("cannot run Git to fetch the example catalog: {e}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "cannot fetch example catalog revision {revision} ({})\n{}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
+    let depth = NonZeroU32::new(1).unwrap();
+    let (mut checkout, _) = gix::prepare_clone(mirror, dir.path())
+        .map_err(|e| format!("cannot fetch example catalog revision {revision}: {e}"))?
+        .with_shallow(gix::remote::fetch::Shallow::DepthAtRemote(depth))
+        .with_revision(Some(revision.as_str()))
+        .map_err(|e| format!("cannot fetch example catalog revision {revision}: {e}"))?
+        .fetch_then_checkout(gix::progress::Discard, &AtomicBool::new(false))
+        .map_err(|e| format!("cannot fetch example catalog revision {revision}: {e}"))?;
+    let (_, outcome) = checkout
+        .main_worktree(gix::progress::Discard, &AtomicBool::new(false))
+        .map_err(|e| format!("cannot fetch example catalog revision {revision}: {e}"))?;
+    if let Some(err) = outcome.errors.first() {
+        return Err(format!(
+            "cannot fetch example catalog revision {revision}: {}: {}",
+            err.path, err.error
+        ));
     }
     Ok(dir)
 }
@@ -342,6 +333,7 @@ fn collect(
 mod tests {
     use super::*;
     use clap::Parser;
+    use std::process::Command;
 
     const DEFAULT_PROJECT: &str = "default/cli/hello";
 
