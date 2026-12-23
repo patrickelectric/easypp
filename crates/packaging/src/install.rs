@@ -66,6 +66,16 @@ impl Destination {
         })
     }
 
+    /// Stage into `root` without reading DESTDIR from the environment.
+    pub fn staged(root: &Path, prefix: &Path) -> Result<Self, String> {
+        let prefix = absolute_path(prefix, "--prefix")?;
+        let root = absolute_path(root, "staging directory")?;
+        Ok(Self::Staged {
+            root,
+            prefix: prefix.strip_prefix("/").unwrap().to_path_buf(),
+        })
+    }
+
     fn managed_prefixes(&self) -> impl Iterator<Item = PathBuf> {
         match self {
             Self::Default => [Some(PathBuf::from(SYSTEM_PREFIX)), home_prefix()],
