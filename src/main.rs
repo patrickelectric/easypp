@@ -10,6 +10,8 @@ mod tools;
 mod watch;
 
 use clap::CommandFactory;
+#[cfg(target_os = "linux")]
+use cli::PackageFormat;
 use cli::{Actions, BuildArgs, Cli, DependencyAction, ProgramArgs, TestArgs};
 use easypp_build::report::{self, TargetKind};
 use easypp_build::{
@@ -378,6 +380,12 @@ fn run_action(
             tests: test,
             filter: NameFilter::All,
         },
+        #[cfg(target_os = "linux")]
+        Actions::Package { .. } => ExecutableSelection {
+            binaries: true,
+            tests: false,
+            filter: NameFilter::All,
+        },
         Actions::Install { .. } => ExecutableSelection {
             binaries: true,
             tests: false,
@@ -497,6 +505,8 @@ fn run_action(
             | Actions::Debug(_)
             | Actions::Install { .. }
     );
+    #[cfg(target_os = "linux")]
+    let builds_project = builds_project || matches!(action, Actions::Package { .. });
     let prepare_host = builds_project && expected.is_none() && opts.cross.is_none();
     // Reports and frozen builds need fresh detection, including HPC probes.
     if write_report || expected.is_some() {
@@ -526,7 +536,8 @@ fn run_action(
     #[cfg(target_os = "linux")]
     let hpc_build = selection.userspace.as_ref().filter(|_| {
         prepare_host
-            && (!matches!(action, Actions::Install { .. }) || opts.named_environment().is_some())
+            && (!matches!(action, Actions::Install { .. } | Actions::Package { .. })
+                || opts.named_environment().is_some())
             && opts.environment.as_deref() != Some("local")
     });
     #[cfg(target_os = "linux")]
@@ -676,6 +687,38 @@ fn run_action(
                 destination.as_ref().unwrap(),
                 overwrite,
                 interrupt_handler("installation")?,
+            )?;
+            Ok(ExitCode::SUCCESS)
+        }
+        #[cfg(target_os = "linux")]
+        Actions::Package {
+            format,
+            output_dir,
+            prefix,
+        } => {
+            let programs: Vec<_> = project.bins.iter().collect();
+            let built = build_project(&project, &opts, &programs, builder::Libraries::All)?;
+            let formats: Vec<_> = format
+                .iter()
+                .map(|format| match format {
+                    PackageFormat::TarZst => easypp_packaging::PackageFormat::TarZst,
+                    PackageFormat::Zip => easypp_packaging::PackageFormat::Zip,
+                    PackageFormat::Deb => easypp_packaging::PackageFormat::Deb,
+                })
+                .collect();
+            let arch = opts
+                .cross
+                .as_ref()
+                .map_or(std::env::consts::ARCH, |target| {
+                    target.triple.split('-').next().unwrap()
+                });
+            easypp_packaging::package(
+                &built,
+                &formats,
+                &output_dir,
+                &prefix,
+                arch,
+                interrupt_handler("packaging")?,
             )?;
             Ok(ExitCode::SUCCESS)
         }
