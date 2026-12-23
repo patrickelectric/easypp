@@ -26,6 +26,7 @@ mod incremental;
 mod install;
 mod libraries;
 mod modules;
+mod package;
 mod platforms;
 mod reframe;
 mod reports;
