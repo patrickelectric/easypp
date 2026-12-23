@@ -303,6 +303,14 @@ impl BuildArgs {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum PackageFormat {
+    #[value(name = "tar.zst")]
+    TarZst,
+    Zip,
+    Deb,
+}
+
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Linkage {
     Static,
@@ -540,6 +548,23 @@ pub enum Actions {
         /// Replace existing files in directories you own. Also prune obsolete files in managed installations.
         #[arg(long = "override")]
         overwrite: bool,
+    },
+    /// Build and package the installation as .tar.zst, .zip or .deb archives with .sha256 checksums.
+    #[cfg(target_os = "linux")]
+    #[command(
+        after_help = "Defaults to a .tar.zst in build/packages with the files under /usr.
+Example: easypp package --format deb --format zip --release"
+    )]
+    Package {
+        /// Package format. Repeat to write several formats.
+        #[arg(long, value_enum, value_name = "FORMAT")]
+        format: Vec<PackageFormat>,
+        /// Directory for the packages and their .sha256 files.
+        #[arg(long, value_name = "DIR", default_value = "build/packages")]
+        output_dir: PathBuf,
+        /// Install under this absolute prefix inside each package.
+        #[arg(long, value_name = "DIR", default_value = "/usr")]
+        prefix: PathBuf,
     },
     /// Remove files installed from this checkout.
     Uninstall {
